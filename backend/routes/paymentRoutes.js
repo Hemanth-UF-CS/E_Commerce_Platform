@@ -9,11 +9,7 @@ const router = express.Router();
 
 const validator = {
     order: [
-        body().custom(body => {
-            if (Object.keys(body).length === 0) 
-                throw new Error('Request Body is empty')
-            return true;
-        })
+        body('orderId').isMongoId().withMessage('Valid orderId is required')
     ],
     validate: [
         body('razorpay_order_id')
@@ -28,7 +24,8 @@ const validator = {
             .notEmpty()
             .withMessage('Razorpay signature is required')
             .trim()
-            .escape()
+            .isHexadecimal()
+            .withMessage('Razorpay signature must be hex')
     ]
 }
 

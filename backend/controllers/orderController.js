@@ -1,4 +1,7 @@
 import Order from '../models/orderModel.js';
+import Product from '../models/productModel.js';
+import { calcPrices } from '../utils/pricing.js';
+import { isValidRazorpaySignature } from '../utils/razorpay.js';
 
 // @desc     Create new order
 // @method   POST
@@ -6,41 +9,43 @@ import Order from '../models/orderModel.js';
 // @access   Private
 const addOrderItems = async (req, res, next) => {
   try {
-    const {
-      cartItems,
-      shippingAddress,
-      paymentMethod,
-      itemsPrice,
-      taxPrice,
-      shippingPrice,
-      totalPrice
-    } = req.body;
-    console.log(
-      cartItems,
-      shippingAddress,
-      paymentMethod,
-      itemsPrice,
-      taxPrice,
-      shippingPrice,
-      totalPrice
-    );
-    if (!cartItems || cartItems.length === 0) {
+    const { cartItems, shippingAddress, paymentMethod } = req.body;
+
+    if (!Array.isArray(cartItems) || cartItems.length === 0) {
       res.statusCode = 400;
       throw new Error('No order items.');
     }
 
+    const ids = cartItems.map(item => item._id);
+    const products = await Product.find({ _id: { $in: ids } });
+    const byId = new Map(products.map(p => [p._id.toString(), p]));
+
+    const orderItems = cartItems.map(item => {
+      const product = byId.get(String(item._id));
+      const qty = Number(item.qty);
+      if (!product) {
+        res.statusCode = 400;
+        throw new Error(`Product not found: ${item._id}`);
+      }
+      if (!Number.isInteger(qty) || qty < 1 || qty > product.countInStock) {
+        res.statusCode = 400;
+        throw new Error(`Invalid quantity for ${product.name}`);
+      }
+      return {
+        name: product.name,
+        image: product.image,
+        price: product.price,
+        qty,
+        product: product._id
+      };
+    });
+
     const order = new Order({
       user: req.user._id,
-      orderItems: cartItems.map(item => ({
-        ...item,
-        product: item._id
-      })),
+      orderItems,
       shippingAddress,
       paymentMethod,
-      itemsPrice,
-      taxPrice,
-      shippingPrice,
-      totalPrice
+      ...calcPrices(orderItems)
     });
 
     const createdOrder = await order.save();
@@ -80,7 +85,8 @@ const getOrderById = async (req, res, next) => {
 
     const order = await Order.findById(orderId).populate('user', 'name email');
 
-    if (!order) {
+    // 404 rather than 403 so order ids cannot be probed.
+    if (!order || (!req.user.isAdmin && !order.user._id.equals(req.user._id))) {
       res.statusCode = 404;
       throw new Error('Order not found!');
     }
@@ -95,23 +101,38 @@ const getOrderById = async (req, res, next) => {
 // @method   PUT
 // @endpoint /api/v1/orders/:id/pay
 // @access   Private
-const updateOrderToPaid = async (req, res) => {
+const updateOrderToPaid = async (req, res, next) => {
   try {
     const { id: orderId } = req.params;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
+      req.body;
     const order = await Order.findById(orderId);
 
-    if (!order) {
+    if (!order || !order.user.equals(req.user._id)) {
       res.statusCode = 404;
       throw new Error('Order not found!');
+    }
+    if (order.isPaid) {
+      res.statusCode = 409;
+      throw new Error('Order is already paid.');
+    }
+    if (
+      !isValidRazorpaySignature(
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature
+      )
+    ) {
+      res.statusCode = 400;
+      throw new Error('Payment could not be verified.');
     }
 
     order.isPaid = true;
     order.paidAt = new Date();
     order.paymentResult = {
-      id: req.body.id,
-      status: req.body.status,
-      update_time: req.body.updateTime,
-      email_address: req.body.email
+      id: razorpay_payment_id,
+      status: 'captured',
+      update_time: new Date().toISOString()
     };
 
     const updatedOrder = await order.save();
@@ -126,7 +147,7 @@ const updateOrderToPaid = async (req, res) => {
 // @method   PUT
 // @endpoint /api/v1/orders/:id/deliver
 // @access   Private/Admin
-const updateOrderToDeliver = async (req, res) => {
+const updateOrderToDeliver = async (req, res, next) => {
   try {
     const { id: orderId } = req.params;
     const order = await Order.findById(orderId);
