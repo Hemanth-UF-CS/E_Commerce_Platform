@@ -3,6 +3,12 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { generateToken } from '../utils/generateToken.js';
 import transporter from '../config/email.js';
+
+// Reset tokens are signed with a key that includes the current password hash:
+// they stop working once the password changes (single use), and they can
+// never be accepted as a session cookie, which uses JWT_SECRET alone.
+const resetSecret = user => `${process.env.JWT_SECRET}${user.password}`;
+
 // @desc     Auth user & get token
 // @method   POST
 // @endpoint /api/users/login
@@ -264,16 +270,21 @@ const resetPasswordRequest = async (req, res, next) => {
     const { email } = req.body;
     const user = await User.findOne({ email });
 
+    // Same response whether or not the account exists, so the endpoint
+    // cannot be used to discover registered emails.
     if (!user) {
-      res.statusCode = 404;
-      throw new Error('User not found!');
+      return res
+        .status(200)
+        .json({ message: 'If that account exists, a reset link has been sent.' });
     }
 
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
-      expiresIn: '15m'
-    });
-    const passwordResetLink = `https://mern-shop-abxs.onrender.com/reset-password/${user._id}/${token}`;
-    console.log(passwordResetLink);
+    const token = jwt.sign(
+      { userId: user._id, purpose: 'password-reset' },
+      resetSecret(user),
+      { expiresIn: '15m' }
+    );
+    const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+    const passwordResetLink = `${clientUrl}/reset-password/${user._id}/${token}`;
     await transporter.sendMail({
       from: `"MERN Shop" ${process.env.EMAIL_FROM}`, // sender address
       to: user.email, // list of receivers
@@ -282,7 +293,7 @@ const resetPasswordRequest = async (req, res, next) => {
 
             <p>We received a password reset request for your account. Click the link below to set a new password:</p>
 
-            <p><a href=${passwordResetLink} target="_blank">${passwordResetLink}</a></p>
+            <p><a href="${passwordResetLink}">${passwordResetLink}</a></p>
 
             <p>If you didn't request this, you can ignore this email.</p>
 
@@ -307,15 +318,25 @@ const resetPassword = async (req, res, next) => {
     const { password } = req.body;
     const { id: userId, token } = req.params;
     const user = await User.findById(userId);
-    const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
 
-    if (!decodedToken) {
+    let decoded = null;
+    if (user) {
+      try {
+        decoded = jwt.verify(token, resetSecret(user));
+      } catch {
+        decoded = null;
+      }
+    }
+    if (
+      !decoded ||
+      decoded.purpose !== 'password-reset' ||
+      decoded.userId !== user._id.toString()
+    ) {
       res.statusCode = 401;
       throw new Error('Invalid or expired token');
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-    user.password = hashedPassword;
+    user.password = await bcrypt.hash(password, 10);
     await user.save();
 
     res.status(200).json({ message: 'Password successfully reset' });
