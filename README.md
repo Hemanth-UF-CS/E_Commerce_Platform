@@ -1,110 +1,54 @@
-E-Commerce Platform
+# E-Commerce Platform
 
-A full-stack e-commerce application built using the MERN stack (MongoDB, Express.js, React.js, Node.js) designed to provide a seamless online shopping experience with robust admin and user functionalities.
+A MERN storefront (MongoDB, Express, React, Node) with a customer shop, an admin dashboard and Razorpay checkout.
 
-Table of Contents
+## Features
 
-	1.	Features
-	2.	Tech Stack
-	3.	Installation
-	4.	Usage
-	5.	Environment Variables
-	6.	Database Seeder
-	7.	Screenshots
-	8.	License
+**Customers:** cart, product search and pagination, top-rated carousel, reviews and ratings, order history, password reset by email.
 
-Features
+**Admins:** product, user and admin management; order list and details; mark orders delivered; product image upload.
 
-User Features
+**Checkout:** orders are priced on the server, then paid through Razorpay. An order is only marked paid after the server verifies Razorpay's HMAC signature.
 
-	•	Full-Featured Shopping Cart: Users can add, remove, and manage products in their cart.
-	•	Product Reviews and Ratings: Users can leave reviews and rate products.
-	•	Top Products Carousel: Display top-rated or featured products for visibility.
-	•	Product Pagination: Easily browse products with efficient pagination.
-	•	Product Search: Search for products by keywords.
-	•	User Profile with Order History: View and manage user profiles and track past orders.
+## Security notes
 
-Admin Features
+- Auth uses an HTTP-only, `SameSite=Strict` JWT cookie; CORS is limited to `CLIENT_URL` with credentials.
+- Order totals are recomputed from the product catalogue, so the client cannot set prices. The Razorpay order amount comes from the stored order.
+- Orders can only be read or paid by their owner (admins can read all). Unknown and foreign order ids both return 404.
+- Payment confirmation requires a valid Razorpay signature, compared in constant time. Only the public Razorpay key id is sent to the browser.
+- Password-reset tokens are signed with a key derived from the user's current password hash: they expire in 15 minutes, work once, and cannot be used as session tokens. The reset request responds the same way for unknown emails.
+- Image uploads are admin-only, limited to PNG/JPEG/WebP and 5 MB, and stored under a random server-chosen name.
 
-	•	Admin Dashboard: Manage products, users, orders, and administrators.
-	•	Admin Management: Add, edit, or remove admin accounts.
-	•	Product Management: Admins can add, edit, or delete products.
-	•	User Management: Manage user accounts and profiles.
-	•	Order Details Page: Access detailed information on each order.
-	•	Mark Orders as Delivered: Update the status of orders to “Delivered”.
+## Project layout
 
-Checkout and Payment
+```
+backend/
+  controllers/   route handlers (users, products, orders, payment)
+  middleware/    auth (protect, admin), validation, error handling
+  models/        Mongoose schemas
+  routes/        /api/v1/* routers with express-validator rules
+  utils/         pricing, Razorpay signature check, JWT cookie
+  tests/         node:test unit tests
+frontend/        React + Redux Toolkit Query client
+```
 
-	•	Checkout Process: Simple and secure checkout with options for shipping and payment.
-	•	Razorpay Integration: Secure payment processing for online transactions.
+## Running locally
 
-Other
+Requires Node 18+ and a MongoDB instance.
 
-	•	Responsive Layout: Fully responsive for both desktop and mobile devices.
-	•	Database Seeder: Populate the database with sample products and users for quick setup.
-
-Tech Stack
-
-	•	Frontend: React.js, CSS
-	•	Backend: Node.js, Express.js
-	•	Database: MongoDB with MongoDB Atlas
-	•	Payment Gateway: Razorpay
-
-Installation
-
-	1.	Clone the repository:
-
-git clone https://github.com/your-username/ecommerce-platform.git
-cd ecommerce-platform
-
-
-	2.	Install dependencies:
-	•	For the server (backend):
-
-cd backend
+```bash
+cp .env.example .env          # fill in MONGO_URI, JWT_SECRET, Razorpay and SMTP values
 npm install
+npm install --prefix frontend
+npm run data:import           # optional: seed sample products and users
+npm run dev                   # API on :5000, React on :3000
+```
 
+| Script | What it does |
+|---|---|
+| `npm run dev` | API (nodemon) and React dev server together |
+| `npm test` | Backend unit tests |
+| `npm run data:import` / `data:destroy` | Seed or clear sample data |
+| `npm run build` | Install everything and build the React app |
 
-	•	For the client (frontend):
-
-cd ../frontend
-npm install
-
-
-	3.	Setup Environment Variables (see Environment Variables).
-	4.	Run the Application:
-	•	Backend:
-
-cd ../backend
-npm start
-
-
-	•	Frontend:
-
-cd ../frontend
-npm start
-
-
-
-Usage
-
-	1.	Visit http://localhost:3000 to view the frontend.
-	2.	Access the backend API at http://localhost:5000/api.
-
-Admin Access
-
-Create an admin account directly in MongoDB or using the Database Seeder (see below).
-
-
-Database Seeder
-
-The database seeder script helps populate the database with sample data for testing.
-
-	1.	Run Seeder: Inside the backend directory, run:
-
-npm run seed
-
-
-	2.	Clear Seeder Data: To delete seeded data, run:
-
-npm run clear
+In production (`NODE_ENV=production`) Express also serves `frontend/build`.
