@@ -21,7 +21,14 @@ connectDB();
 
 const app = express();
 
-app.use(cors());
+// The React dev server proxies /api, so only the configured client origin
+// needs cross-origin access, and auth cookies must not go to other origins.
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    credentials: true
+  })
+);
 app.use(compression());
 app.use(cookieParser());
 app.use(express.json());

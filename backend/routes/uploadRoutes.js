@@ -1,41 +1,53 @@
-import express from 'express';import { body, check } from 'express-validator';
+import crypto from 'crypto';
+import express from 'express';
 import multer from 'multer';
-import validateRequest from '../middleware/validator.js';
+import { protect, admin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
+// Extension comes from the validated MIME type, never from the client's
+// filename, so uploads cannot pick their own name or path.
+const ALLOWED_TYPES = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp'
+};
+const MAX_BYTES = 5 * 1024 * 1024;
+
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'uploads');
-  },
-  filename: (req, file, cb) => {
-    cb(null, `${file.fieldname}-${file.originalname}`);
-  }
+  destination: (req, file, cb) => cb(null, 'uploads'),
+  filename: (req, file, cb) =>
+    cb(null, `${crypto.randomUUID()}${ALLOWED_TYPES[file.mimetype]}`)
 });
 
 const fileFilter = (req, file, cb) => {
-    if (
-    file.mimetype === 'image/png' ||
-    file.mimetype === 'image/jpg' ||
-    file.mimetype === 'image/jpeg'
-  ) {
-    // To accept the file pass `true`, like so:
-    cb(null, true);
-  } else {
-        // To reject this file pass `false`, like so:
-    cb('Images only!');
-  }
+  if (ALLOWED_TYPES[file.mimetype]) return cb(null, true);
+  const err = new Error('Only PNG, JPEG or WebP images are allowed');
+  err.status = 400;
+  cb(err);
 };
 
-const upload = multer({ storage, fileFilter }).single('image');
+const upload = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: MAX_BYTES, files: 1 }
+}).single('image');
 
-router.post('/', upload, (req, res) => {
-  if (!req.file)
-    throw res.status(400).json({error: 'No file uploaded'});
-
-  res.send({
-    message: 'Image uploaded',
-    imageUrl: `/${req.file.path}`
+router.post('/', protect, admin, (req, res) => {
+  upload(req, res, err => {
+    if (err instanceof multer.MulterError) {
+      return res.status(400).json({ message: err.message });
+    }
+    if (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+    if (!req.file) {
+      return res.status(400).json({ message: 'No file uploaded' });
+    }
+    res.status(201).json({
+      message: 'Image uploaded',
+      imageUrl: `/uploads/${req.file.filename}`
+    });
   });
 });
 
