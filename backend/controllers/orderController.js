@@ -1,7 +1,7 @@
 import Order from '../models/orderModel.js';
 import Product from '../models/productModel.js';
 import { calcPrices } from '../utils/pricing.js';
-import { isValidRazorpaySignature } from '../utils/razorpay.js';
+import { createRazorpay, getVerifiedCheckoutPayment } from '../utils/razorpay.js';
 
 // @desc     Create new order
 // @method   POST
@@ -104,8 +104,6 @@ const getOrderById = async (req, res, next) => {
 const updateOrderToPaid = async (req, res, next) => {
   try {
     const { id: orderId } = req.params;
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
-      req.body;
     const order = await Order.findById(orderId);
 
     if (!order || !order.user.equals(req.user._id)) {
@@ -116,26 +114,38 @@ const updateOrderToPaid = async (req, res, next) => {
       res.statusCode = 409;
       throw new Error('Order is already paid.');
     }
-    if (
-      !isValidRazorpaySignature(
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature
-      )
-    ) {
+    let payment;
+    try {
+      payment = await getVerifiedCheckoutPayment(createRazorpay(), order, req.body);
+    } catch (error) {
+      res.statusCode = 502;
+      throw new Error('Payment provider is unavailable.', { cause: error });
+    }
+    if (!payment) {
       res.statusCode = 400;
-      throw new Error('Payment could not be verified.');
+      throw new Error('Captured payment could not be verified for this order.');
     }
 
-    order.isPaid = true;
-    order.paidAt = new Date();
-    order.paymentResult = {
-      id: razorpay_payment_id,
-      status: 'captured',
-      update_time: new Date().toISOString()
-    };
-
-    const updatedOrder = await order.save();
+    const paidAt = new Date();
+    const updatedOrder = await Order.findOneAndUpdate(
+      { _id: order._id, user: req.user._id, isPaid: false },
+      {
+        $set: {
+          isPaid: true,
+          paidAt,
+          paymentResult: {
+            id: payment.id,
+            status: payment.status,
+            update_time: paidAt.toISOString()
+          }
+        }
+      },
+      { new: true }
+    );
+    if (!updatedOrder) {
+      res.statusCode = 409;
+      throw new Error('Order payment status changed while verifying payment.');
+    }
 
     res.status(200).json(updatedOrder);
   } catch (error) {

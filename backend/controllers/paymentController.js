@@ -1,6 +1,5 @@
-import Razorpay from 'razorpay';
 import Order from '../models/orderModel.js';
-import { isValidRazorpaySignature } from '../utils/razorpay.js';
+import { checkoutAmount, checkoutCurrency, createRazorpay, isValidRazorpaySignature } from '../utils/razorpay.js';
 
 const config = (req, res) =>
   res.send({
@@ -10,11 +9,6 @@ const config = (req, res) =>
 
 const order = async (req, res, next) => {
   try {
-    const razorpay = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET
-    });
-
     // Amount comes from the stored order, not from the client.
     const stored = await Order.findById(req.body.orderId);
     if (!stored || !stored.user.equals(req.user._id) || stored.isPaid) {
@@ -22,9 +16,9 @@ const order = async (req, res, next) => {
       throw new Error('Order not found!');
     }
 
-    const order = await razorpay.orders.create({
-      amount: Math.round(stored.totalPrice * 100),
-      currency: 'INR',
+    const order = await createRazorpay().orders.create({
+      amount: checkoutAmount(stored),
+      currency: checkoutCurrency,
       receipt: stored._id.toString()
     });
 
