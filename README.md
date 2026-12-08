@@ -15,7 +15,12 @@ A MERN storefront (MongoDB, Express, React, Node) with a customer shop, an admin
 - Auth uses an HTTP-only, `SameSite=Strict` JWT cookie; CORS is limited to `CLIENT_URL` with credentials.
 - Order totals are recomputed from the product catalogue, so the client cannot set prices. The Razorpay order amount comes from the stored order.
 - Orders can only be read or paid by their owner (admins can read all). Unknown and foreign order ids both return 404.
-- Payment confirmation requires a valid Razorpay signature, compared in constant time. Only the public Razorpay key id is sent to the browser.
+- Payment confirmation checks the callback signature and fetches the
+  payment and its order from Razorpay. The provider receipt must match
+  the local order ID. The amount, currency and captured status must also
+  match before the database atomically marks the order paid. Configure
+  automatic capture in Razorpay. An authorized payment can be confirmed
+  after capture. The API sends only the public key ID to the browser.
 - Password-reset tokens are signed with a key derived from the user's current password hash: they expire in 15 minutes, work once, and cannot be used as session tokens. The reset request responds the same way for unknown emails.
 - Image uploads are admin-only, limited to PNG/JPEG/WebP and 5 MB, and stored under a random server-chosen name.
 
