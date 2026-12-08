@@ -1,16 +1,14 @@
 # E-Commerce Platform
 
-A MERN storefront (MongoDB, Express, React, Node) with a customer shop, an admin dashboard and Razorpay payment endpoints.
+A MERN storefront (MongoDB, Express, React, Node) with a customer shop, an admin dashboard and Razorpay checkout.
 
 ## Features
 
-**Customers:** cart, product search and pagination, top-rated carousel, reviews and ratings, order history, password reset by email.
+**Storefront** supports product search, a top-rated carousel, reviews, a cart, shipping details and order creation. Existing customers can sign in and view an order. The API also provides order history and password-reset endpoints.
 
-**Admins:** product, user and admin management; order list and details; mark orders delivered; product image upload.
+**Admin pages** provide an order list, order details, product forms and profile editing. The API includes separate product, account and delivery management endpoints.
 
-**Checkout:** the storefront creates and displays orders. The API can
-create a Razorpay order and confirm a captured payment. The storefront
-currently has no Razorpay payment widget.
+**Checkout:** orders are priced on the server, then paid through Razorpay. An order is only marked paid after the server verifies Razorpay's HMAC signature.
 
 ## Security notes
 
@@ -41,21 +39,27 @@ frontend/        React + Redux Toolkit Query client
 
 ## Running locally
 
-Requires Node 18+ and a MongoDB instance.
+Requires Node 22 and a MongoDB instance.
 
 ```bash
 cp .env.example .env          # fill in MONGO_URI, JWT_SECRET, Razorpay and SMTP values
-npm install
-npm install --prefix frontend
+npm ci
+npm ci --prefix frontend
 npm run data:import           # optional: seed sample products and users
-npm run dev                   # API on :5000, React on :3000
+npm start                     # API on port 5000
+# In a second terminal
+npm start --prefix frontend   # React on port 3000
 ```
 
 | Script | What it does |
 |---|---|
-| `npm run dev` | API (nodemon) and React dev server together |
+| `npm start` | Start the API |
+| `npm start --prefix frontend` | Start the storefront and proxy API calls to port 5000 |
 | `npm test` | Backend unit tests |
+| `npm test --prefix frontend -- --watchAll=false` | Offline storefront and checkout tests |
 | `npm run data:import` / `data:destroy` | Seed or clear sample data |
-| `npm run build` | Install everything and build the React app |
+| `npm run build --prefix frontend` | Build the storefront after npm ci |
+
+The storefront creates unpaid orders. Payment capture and order confirmation use the API. A browser payment widget is a separate integration.
 
 In production (`NODE_ENV=production`) Express also serves `frontend/build`.
