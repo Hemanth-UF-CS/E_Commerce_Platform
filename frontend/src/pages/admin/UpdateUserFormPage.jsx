@@ -39,7 +39,7 @@ const UpdateUserFormPage = () => {
       const userData = { name, email, isAdmin };
       const { data } = await updateUser({ userId, ...userData });
       toast.success(data.message);
-      navigate('/admin/user-list');
+      navigate('/admin/order-list');
     } catch (error) {
       toast.error(error?.data?.message || error.error);
     }
@@ -48,7 +48,7 @@ const UpdateUserFormPage = () => {
     <>
       <Meta title={'User Update Form'} />
 
-      <Link to='/admin/user-list' className='btn btn-light my-3'>
+      <Link to='/admin/order-list' className='btn btn-light my-3'>
         Go Back
       </Link>
       {isUpdateUserLoading && <Loader />}

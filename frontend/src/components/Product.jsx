@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Button, Card } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
@@ -7,7 +7,7 @@ import { addToCart } from '../slices/cartSlice';
 import Rating from './Rating';
 
 const Product = ({ product }) => {
-  const [qty, setQty] = useState(1);
+  const qty = 1;
   const dispatch = useDispatch();
   const navigate = useNavigate();
 

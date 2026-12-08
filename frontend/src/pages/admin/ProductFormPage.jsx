@@ -92,7 +92,7 @@ const ProductFormPage = () => {
 
         toast.success(data.message);
       }
-      navigate('/admin/product-list');
+      navigate('/admin/order-list');
     } catch (error) {
       toast.error(error?.data?.message || error.error);
     }
@@ -101,7 +101,7 @@ const ProductFormPage = () => {
   return (
     <>
     <Meta title={'Product Form'} />
-      <Link to='/admin/product-list' className='btn btn-light my-3'>
+      <Link to='/admin/order-list' className='btn btn-light my-3'>
         Go Back
       </Link>
       {(isUpdateProductLoading ||

@@ -3,8 +3,6 @@ import {
   Form,
   Button,
   InputGroup,
-  OverlayTrigger,
-  Tooltip
 } from 'react-bootstrap';
 import { FaSearch, FaTimes } from 'react-icons/fa';
 import { useDispatch } from 'react-redux';

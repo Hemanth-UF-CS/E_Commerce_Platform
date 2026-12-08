@@ -3,11 +3,8 @@ import { Nav } from 'react-bootstrap';
 import {
   FaCartShopping,
   FaCircleUser,
-  FaGauge,
   FaPowerOff,
-  FaTable,
-  FaUserGroup,
-  FaUsers
+  FaTable
 } from 'react-icons/fa6';
 import { LinkContainer } from 'react-router-bootstrap';
 import { useLogoutMutation } from '../../slices/usersApiSlice';
@@ -34,25 +31,11 @@ const Sidebar = () => {
   };
   return (
     <>
-      <LinkContainer to='/admin/dashboard' className='mb-2'>
+      <LinkContainer to='/admin/product/create' className='mb-2'>
         <Nav.Link>
           <strong>
-            <FaGauge
-              style={{ marginRight: '10px', marginBottom: '3px' }}
-              size={16}
-            />
-            Dashboard
-          </strong>
-        </Nav.Link>
-      </LinkContainer>
-      <LinkContainer to='/admin/product-list' className='mb-2'>
-        <Nav.Link>
-          <strong>
-            <FaTable
-              style={{ marginRight: '10px', marginBottom: '3px' }}
-              size={16}
-            />
-            Products
+            <FaTable style={{ marginRight: '10px', marginBottom: '3px' }} size={16} />
+            Add product
           </strong>
         </Nav.Link>
       </LinkContainer>
@@ -64,28 +47,6 @@ const Sidebar = () => {
               size={16}
             />
             Orders
-          </strong>
-        </Nav.Link>
-      </LinkContainer>
-      <LinkContainer to='/admin/user-list' className='mb-2'>
-        <Nav.Link>
-          <strong>
-            <FaUsers
-              style={{ marginRight: '10px', marginBottom: '3px' }}
-              size={16}
-            />
-            Users
-          </strong>
-        </Nav.Link>
-      </LinkContainer>
-      <LinkContainer to='/admin/admin-list' className='mb-2'>
-        <Nav.Link>
-          <strong>
-            <FaUserGroup
-              style={{ marginRight: '10px', marginBottom: '3px' }}
-              size={16}
-            />
-            Admins
           </strong>
         </Nav.Link>
       </LinkContainer>

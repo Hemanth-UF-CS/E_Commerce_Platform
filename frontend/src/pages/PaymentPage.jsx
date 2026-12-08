@@ -15,7 +15,7 @@ const Payment = () => {
   const { shippingAddress } = useSelector(state => state.cart);
 
   useEffect(() => {
-    if (!shippingAddress) {
+    if (!shippingAddress?.address) {
       navigate('/shipping');
     }
   }, [shippingAddress, navigate]);
