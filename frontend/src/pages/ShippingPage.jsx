@@ -43,6 +43,7 @@ const ShippingPage = () => {
           <Form.Control
             value={address}
             type='text'
+            required
             placeholder='Enter address'
             onChange={e => setAddress(e.target.value)}
           />
@@ -52,6 +53,7 @@ const ShippingPage = () => {
           <Form.Control
             value={city}
             type='text'
+            required
             placeholder='Enter city'
             onChange={e => setCity(e.target.value)}
           />
@@ -61,7 +63,8 @@ const ShippingPage = () => {
           <Form.Control
             value={postalCode}
             type='text'
-            placeholder='Enter city'
+            required
+            placeholder='Enter postal code'
             onChange={e => setPostalCode(e.target.value)}
           />
         </Form.Group>
@@ -70,7 +73,8 @@ const ShippingPage = () => {
           <Form.Control
             value={country}
             type='text'
-            placeholder='Enter city'
+            required
+            placeholder='Enter country'
             onChange={e => setCountry(e.target.value)}
           />
         </Form.Group>
